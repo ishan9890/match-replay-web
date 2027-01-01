@@ -21,7 +21,8 @@ button, select { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
 header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
-#clips { display: flex; gap: .1rem; overflow-x: auto; padding: 3px; }
+#clips, #events { scrollbar-width: thin; }
+#clips { scrollbar-color: #5c8f6c transparent; display: flex; gap: .1rem; overflow-x: auto; padding: 3px; }
 #clips button { flex: none; text-align: left; background: none; border: 0; border-bottom: 3px solid transparent; padding: .3rem .6rem; cursor: pointer; line-height: 1.25; }
 #clips button small { display: block; font-size: .8rem; opacity: .85; }
 #clips button:hover { background: var(--turf-deep); }
@@ -29,9 +30,9 @@ header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 
 #app { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.5rem; }
 /* The pitch must fit on screen together with its controls. */
-.stage { width: 100%; max-width: calc((100vh - 17rem) * 1.49); min-width: min(100%, 32rem); justify-self: center; }
-.score { display: flex; align-items: center; gap: .9rem; font-size: 2.1rem; font-weight: 700; margin-bottom: .5rem; }
-.score strong { font-size: 2.7rem; font-weight: 850; font-variant-numeric: tabular-nums; }
+.stage { width: 100%; max-width: calc((100vh - 17rem) * 1.49); min-width: min(100%, 42rem); container-type: inline-size; justify-self: center; }
+.score { display: flex; align-items: center; gap: .9rem; font-size: clamp(1.4rem, 4.4cqi, 2.1rem); white-space: nowrap; font-weight: 700; margin-bottom: .5rem; }
+.score strong { font-size: 1.3em; font-weight: 850; font-variant-numeric: tabular-nums; }
 .team { display: flex; align-items: center; gap: .45rem; min-width: 0; }
 .team i { width: .8em; height: .8em; border-radius: 50%; border: 2px solid; flex: none; }
 #clock { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -83,5 +84,4 @@ footer a { color: inherit; }
 }
 @media (max-width: 640px) {
   .score { font-size: 1.5rem; gap: .5rem; }
-  .score strong { font-size: 2rem; }
 }
