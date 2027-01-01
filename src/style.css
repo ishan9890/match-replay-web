@@ -28,7 +28,7 @@ ol, #events { list-style: none; }
 /* Goals: the one way to move around */
 #list h2 { font-size: .95rem; font-weight: 500; font-stretch: 100%; color: var(--soft); margin: 1.5rem 0 .35rem; }
 #list button { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 .75rem; width: calc(100% + 1.5rem); margin: 0 -.75rem; padding: .6rem .75rem; text-align: left; border-radius: 10px; }
-#list button:hover { background: var(--panel); }
+#list button:not([aria-current='true']):hover { background: var(--panel); }
 #list b { font-size: 1.1rem; font-weight: 600; }
 #list span { font-weight: 600; font-variant-numeric: tabular-nums; }
 #list small { grid-column: 1 / -1; font-size: .875rem; color: var(--soft); }
@@ -124,7 +124,8 @@ footer a { color: inherit; }
   #list { display: flex; gap: .25rem; overflow-x: auto; margin: .6rem -1rem 0; padding: 0 1rem .4rem; scrollbar-width: thin; scrollbar-color: #5a58b8 transparent; }
   #list section { display: contents; }
   #list h2 { display: none; }
-  #list button { flex: none; width: auto; margin: 0; background: var(--panel); }
+  #list button { flex: none; width: auto; margin: 0; }
+  #list button:not([aria-current='true']) { background: var(--panel); }
   #list button small::after { content: attr(data-fixture); }
   main { max-width: calc((100vh - 24rem) * 1.66); align-self: start; }
   aside { height: auto; max-height: calc(100vh - 2rem); }
