@@ -20,10 +20,10 @@ button, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--flag); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
-header { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1rem; }
-#clips { display: flex; gap: .4rem; overflow-x: auto; padding: 3px; }
-#clips button { flex: none; text-align: left; background: none; border: 0; border-bottom: 3px solid transparent; padding: .3rem .7rem; cursor: pointer; line-height: 1.25; }
-#clips button small { display: block; font-size: .85rem; opacity: .85; }
+header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+#clips { display: flex; gap: .1rem; overflow-x: auto; padding: 3px; }
+#clips button { flex: none; text-align: left; background: none; border: 0; border-bottom: 3px solid transparent; padding: .3rem .6rem; cursor: pointer; line-height: 1.25; }
+#clips button small { display: block; font-size: .8rem; opacity: .85; }
 #clips button:hover { background: var(--turf-deep); }
 #clips button[aria-current='true'] { border-color: var(--flag); font-weight: 650; }
 

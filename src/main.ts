@@ -232,8 +232,11 @@ async function load(id: string, at = 0) {
     return;
   }
   time = Math.min(Math.max(at, 0), clip.duration);
-  for (const b of document.querySelectorAll<HTMLElement>('#clips button')) b.setAttribute('aria-current', String(b.dataset.id === id));
-  document.title = `${clip.title}: ${clip.match.home.name} v ${clip.match.away.name}`;
+  for (const b of document.querySelectorAll<HTMLElement>('#clips button')) {
+    b.setAttribute('aria-current', String(b.dataset.id === id));
+    if (b.dataset.id === id) $('clips').scrollLeft = b.offsetLeft - $('clips').offsetLeft - 16;
+  }
+  document.title = `${clip.title} | ${clip.match.home.name} v ${clip.match.away.name}`;
   seek.max = String(clip.duration);
   $('app').hidden = false;
   showTeam('home');

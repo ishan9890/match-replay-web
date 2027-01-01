@@ -1,0 +1,48 @@
+{
+  "credit": "Match data: open German Bundesliga and 2. Bundesliga matches, used under CC BY 4.0, cut into short clips and rounded to the nearest centimetre. Source:",
+  "creditUrl": "https://doi.org/10.1038/s41597-025-04505-y",
+  "clips": [
+    {
+      "id": "koeln-bayern-89",
+      "title": "Musiala, 1:2",
+      "minute": "89 min",
+      "fixture": "Köln v Bayern"
+    },
+    {
+      "id": "koeln-bayern-8",
+      "title": "Coman, 0:1",
+      "minute": "8 min",
+      "fixture": "Köln v Bayern"
+    },
+    {
+      "id": "koeln-bayern-81",
+      "title": "Ljubicic, 1:1",
+      "minute": "81 min",
+      "fixture": "Köln v Bayern"
+    },
+    {
+      "id": "bochum-leverkusen-19",
+      "title": "Förster, 1:0",
+      "minute": "19 min",
+      "fixture": "Bochum v Leverkusen"
+    },
+    {
+      "id": "bochum-leverkusen-34",
+      "title": "Asano, 2:0",
+      "minute": "34 min",
+      "fixture": "Bochum v Leverkusen"
+    },
+    {
+      "id": "bochum-leverkusen-86",
+      "title": "Stöger, 3:0",
+      "minute": "86 min",
+      "fixture": "Bochum v Leverkusen"
+    },
+    {
+      "id": "duesseldorf-stpauli-22",
+      "title": "Hennings, 1:0",
+      "minute": "22 min",
+      "fixture": "Düsseldorf v St. Pauli"
+    }
+  ]
+}

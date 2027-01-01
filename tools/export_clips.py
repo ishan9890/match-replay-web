@@ -32,7 +32,7 @@ SET_PIECES = {
     "Penalty": "penalty",
 }
 CREDIT = (
-    "Match data: seven German Bundesliga and 2. Bundesliga matches released under CC BY 4.0, "
+    "Match data: open German Bundesliga and 2. Bundesliga matches, used under CC BY 4.0, "
     "cut into short clips and rounded to the nearest centimetre. Source:"
 )
 CREDIT_URL = "https://doi.org/10.1038/s41597-025-04505-y"

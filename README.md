@@ -54,6 +54,28 @@ python tools/export_clips.py path/to/files public/clips
 `tools/clips.json` chooses the matches, the team colours and how many seconds to
 keep around each goal.
 
+## Lining up two clocks
+
+The data has two sources. Cameras record where everyone is 25 times a second.
+People watching the match type in the passes and shots, on a separate clock. Put
+together as they come, a pass can appear seconds after the ball has gone.
+
+The export tool measures that delay for each half. It tries every shift of up to
+five seconds and keeps the one where passers are closest to the ball:
+
+| Match | Half | Delay | Ball to passer before | After | Passes |
+| --- | --- | --- | --- | --- | --- |
+| Köln v Bayern | 1 | 0.68 s | 2.8 m | 1.4 m | 518 |
+| Köln v Bayern | 2 | 0.64 s | 4.1 m | 1.8 m | 365 |
+| Bochum v Leverkusen | 1 | 1.76 s | 10.1 m | 1.5 m | 385 |
+| Bochum v Leverkusen | 2 | 1.68 s | 11.2 m | 1.5 m | 244 |
+| Düsseldorf v St. Pauli | 1 | -0.44 s | 1.9 m | 1.3 m | 484 |
+| Düsseldorf v St. Pauli | 2 | -0.44 s | 2.2 m | 1.7 m | 345 |
+
+Distances are medians. One shift per half fixes the clock, not each typing
+error, so single passes can still be a moment early or late. Shots and goals use
+the exact time supplied with the data instead.
+
 ## How the numbers are measured
 
 - **Speed** is measured across 0.6 seconds, so small position errors cancel out.
