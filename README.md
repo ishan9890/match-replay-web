@@ -1,15 +1,18 @@
 # Match replay
 
-Watch goals from real football matches from above, in your browser. Every
-player, every pass, and the 40 seconds that led to each goal.
+Watch goals from real football matches in 3D, in your browser. Every player,
+every pass, and the 40 seconds that led to each goal.
 
-![A goal replayed from above, with the event list and possession ribbon](docs/replay.png)
+**[Open the live site](https://ishan9890.github.io/match-replay-web/)**
+
+![A goal replayed from the stand, with the goal list, event list and possession ribbon](docs/replay.png)
 
 ## What you can do
 
-- Play, slow down or scrub through each goal.
+- Pick any of seven goals, then go straight on to the next one.
+- Look across the pitch from the stand, or switch to the view from above.
 - Click a shot, foul or pass to jump to it.
-- Select a player to see their speed, top speed and distance.
+- Select a player to see their speed through the clip and the distance they ran.
 - See who had the ball, second by second, in the ribbon under the pitch.
 - Copy a link that opens at an exact moment.
 
@@ -40,6 +43,7 @@ The page is TypeScript and one HTML canvas, with no framework:
 | --- | --- |
 | `src/clip.ts` | The clip format, and positions at any moment |
 | `src/analysis.ts` | Speed, distance, possession and score |
+| `src/project.ts` | The three camera views |
 | `src/pitch.ts` | Drawing |
 | `src/main.ts` | Controls and lists |
 | `tools/export_clips.py` | Cutting clips from the original data |
@@ -53,6 +57,9 @@ python tools/export_clips.py path/to/files public/clips
 
 `tools/clips.json` chooses the matches, the team colours and how many seconds to
 keep around each goal.
+
+The view from the stand is drawn on the same flat canvas. Each place on the grass
+goes through a small perspective formula, so there is no 3D library to download.
 
 ## Lining up two clocks
 
@@ -102,5 +109,4 @@ python -m unittest discover tests
 - Builds on ideas from [pitch-replay](https://github.com/Sujar-Henry/pitch-replay)
   by Sujar Henry, a desktop replay viewer, including how speed is measured. The
   code here was written separately.
-- Typefaces: Sofia Sans and Sofia Sans Extra Condensed, under the SIL Open Font
-  License.
+- Typeface: Saira, under the SIL Open Font License.

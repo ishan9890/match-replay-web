@@ -11,7 +11,7 @@ function file(mps = 5, seconds = 10, edit?: (xy: Int16Array) => void): ClipFile 
   const xy = new Int16Array(frameCount * 3 * 2);
   for (let f = 0; f < frameCount; f++) xy.set([0, 0, Math.round((f / FPS) * mps * 100), 100, -500, -250], f * 6);
   edit?.(xy);
-  const team = (name: string) => ({ name, short: name, colour: '#fff', ink: '#000' });
+  const team = (name: string) => ({ name, short: name, colour: '#fff', ink: '#000', glow: '#fff' });
   return {
     version: 1, id: 'x', title: 'X', fps: FPS, frameCount, clock: 0, half: 1, score: [1, 0],
     match: { competition: '', date: '', home: team('Home'), away: team('Away') },

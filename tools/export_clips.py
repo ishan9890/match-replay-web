@@ -232,11 +232,11 @@ def find_goals(job, teams, settings, kickoffs, events):
         if player and player["side"] != e["side"]:
             scorer += " own goal"
         name = f"{job['slug']}-{minute.replace('+', '-')}"
-        repeat = sum(c["minute"] == f"{minute} min" for c in clips)
+        repeat = sum(c["minute"] == minute for c in clips)
         clips.append({
             "id": f"{name}-{repeat + 1}" if repeat else name,
             "title": f"{scorer}, {score['home']}:{score['away']}",
-            "minute": f"{minute} min", "half": e["half"], "teams": job["teams"], "score": before,
+            "scorer": scorer, "result": f"{score['home']}:{score['away']}", "minute": minute, "half": e["half"], "teams": job["teams"], "score": before,
             "start": max(kickoffs[e["half"]], e["frame"] - settings["before"] * FPS),
             "end": e["frame"] + settings["after"] * FPS,
         })
@@ -323,7 +323,7 @@ def main(argv=None):
             text = json.dumps(clip, ensure_ascii=False, separators=(",", ":"))
             (args.out / f"{spec['id']}.json").write_text(text, encoding="utf-8")
             summaries.append({
-                "id": spec["id"], "title": spec["title"], "minute": spec["minute"],
+                "id": spec["id"], "scorer": spec["scorer"], "score": spec["result"], "minute": spec["minute"],
                 "fixture": f"{clip['match']['home']['short']} v {clip['match']['away']['short']}",
             })
             print(f"{spec['id']}: {clip['frameCount']} frames, {len(clip['players'])} players, "

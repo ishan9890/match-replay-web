@@ -1,9 +1,9 @@
-import '@fontsource-variable/sofia-sans';
-import '@fontsource-variable/sofia-sans-extra-condensed';
+import '@fontsource-variable/saira/wdth.css';
 import './style.css';
 import { currentEvent, matchClock, playerTotals, possessionShare, possessionSpells, scoreAt, speedAt } from './analysis';
 import { decodeClip, type Clip, type ClipFile, type ClipSummary, type Side } from './clip';
 import { PitchView } from './pitch';
+import type { Camera } from './project';
 import { describe, isKeyEvent } from './words';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,6 +29,8 @@ let totals: ReturnType<typeof playerTotals> | null = null;
 let lastTick = 0;
 let highlighted = -2;
 let loading = 0;
+let started = false;
+let goals: ClipSummary[] = [];
 
 function fail(message: string) {
   $('problem').textContent = message;
@@ -41,12 +43,26 @@ async function getJson<T>(path: string): Promise<T> {
   return response.json();
 }
 
+const atEnd = () => clip !== null && time >= clip.duration;
+const nextGoal = () => goals[(goals.findIndex((g) => g.id === clip?.id) + 1) % goals.length];
+
 function setPlaying(on: boolean) {
-  if (on && clip && time >= clip.duration) time = 0;
+  if (on && atEnd()) time = 0;
+  if (on) started = true;
   playing = on;
   lastTick = performance.now();
-  $('play').textContent = on ? 'Pause' : 'Play';
+  $('play').classList.toggle('on', on);
+  $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  showPrompt();
   if (on) requestAnimationFrame(tick);
+}
+
+/** One clear next step on the pitch: start this goal, or go on to the next one. */
+function showPrompt() {
+  const finished = atEnd() && !playing;
+  $('prompt').hidden = !clip || playing || (started && !finished);
+  $('again').hidden = !finished;
+  if (clip) $('start').textContent = finished ? `Next goal: ${nextGoal().scorer}` : 'Watch the goal';
 }
 
 function tick(now: number) {
@@ -64,6 +80,8 @@ function tick(now: number) {
 function goTo(t: number) {
   if (!clip) return;
   time = Math.min(Math.max(t, 0), clip.duration);
+  started = true;
+  showPrompt();
   render();
 }
 
@@ -80,7 +98,11 @@ function render() {
   if (selected) {
     const now = speedAt(clip, selected, time);
     const cell = document.querySelector('#player [data-now]');
-    if (cell) cell.textContent = now === null ? 'Not known' : `${now.toFixed(0)} km/h`;
+    if (cell) cell.textContent = now === null ? '–' : now.toFixed(0);
+    const x = String((time / clip.duration) * 100);
+    const mark = document.querySelector('#player line');
+    mark?.setAttribute('x1', x);
+    mark?.setAttribute('x2', x);
   }
   const index = currentEvent(clip.events, time);
   if (index !== highlighted) {
@@ -103,34 +125,68 @@ function showPlayer() {
   const box = $('player');
   box.replaceChildren();
   if (!clip) return;
+  const c = clip;
   if (!selected || !totals) {
-    const share = possessionShare(clip);
-    box.append(el('h2', 'Follow a player'), el('p', 'Select anyone on the pitch to see their speed and distance.'));
+    const share = possessionShare(c);
     if (share) {
       const percent = Math.round(share.home * 100);
-      box.append(el('p', `Ball in this clip: ${clip.match.home.short} ${percent}%, ${clip.match.away.short} ${100 - percent}%`));
+      const bar = el('div', '', 'share-bar');
+      const text = el('div', '', 'share-text');
+      for (const [side, part] of [['home', percent], ['away', 100 - percent]] as const) {
+        const piece = el('i');
+        piece.style.cssText = `flex: ${part}; --team: ${c.match[side].glow}`;
+        bar.append(piece);
+        text.append(el('span', `${c.match[side].short} ${part}%`));
+      }
+      box.append(el('h2', 'Time on the ball'), bar, text);
     }
+    box.append(el('p', 'Select a player on the pitch to see how fast and far they run.'));
     return;
   }
-  const player = clip.players[selected - 1];
-  const list = el('dl');
-  const stat = (name: string, value: string) => {
-    const cell = el('div');
-    const dd = el('dd', value);
-    cell.append(el('dt', name), dd);
-    list.append(cell);
-    return dd;
+  const player = c.players[selected - 1];
+  const top = el('div', '', 'top');
+  const close = el('button', 'Close');
+  close.addEventListener('click', () => select(null));
+  top.append(el('h2', player.name), close);
+  const now = el('div', '', 'now');
+  const number = el('span');
+  number.dataset.now = '';
+  now.append(number, el('small', ' km/h now'));
+  const fastest = totals.topSpeed === null ? 'Top speed not known' : `Top speed ${totals.topSpeed.toFixed(0)} km/h`;
+  box.append(
+    top,
+    el('p', `${c.match[player.side].name}, number ${player.number}`),
+    now,
+    speedGraph(c, selected),
+    el('p', `${fastest}, ${totals.distance.toFixed(0)} m covered in this clip`),
+  );
+}
+
+/** Speed through the clip. Gaps stay gaps, because a missing speed is not zero. */
+function speedGraph(c: Clip, object: number): SVGSVGElement {
+  const make = (tag: string, attributes: Record<string, string>) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    return node;
   };
-  stat('Speed now', '').dataset.now = '';
-  stat('Top speed', totals.topSpeed === null ? 'Not known' : `${totals.topSpeed.toFixed(0)} km/h`);
-  stat('Distance', `${totals.distance.toFixed(0)} m`);
-  box.append(el('h2', player.name), el('p', `${clip.match[player.side].name}, number ${player.number}`), list);
+  const svg = make('svg', { viewBox: '0 0 100 36', preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Speed through the clip' }) as SVGSVGElement;
+  let d = '';
+  let joined = false;
+  for (let t = 0; t <= c.duration; t += 0.2) {
+    const v = speedAt(c, object, t);
+    if (v !== null) d += `${joined ? 'L' : 'M'}${((t / c.duration) * 100).toFixed(2)} ${(36 - Math.min(v, 36)).toFixed(1)}`;
+    joined = v !== null;
+  }
+  svg.append(make('path', { d }), make('line', { y1: '0', y2: '36', x1: '0', x2: '0' }));
+  return svg;
 }
 
 function select(object: number | null) {
   selected = object;
   totals = clip && object ? playerTotals(clip, object) : null;
   showPlayer();
+  // The panel above the list changed height, so bring the current row back into view.
+  highlighted = -2;
   render();
 }
 
@@ -150,10 +206,8 @@ function showEvents() {
       const button = el('button');
       const words = describe(c, e);
       button.dataset.index = String(index);
-      button.style.setProperty('--side', c.match[e.side].colour);
-      // A white shirt needs its dark trim to show up on the pale list, and the other way round.
-      button.style.setProperty('--side-ink', c.match[e.side].ink === '#ffffff' ? c.match[e.side].colour : c.match[e.side].ink);
-      button.append(el('i'), el('time', matchClock(c.clock + e.t, c.half)), el('b', words.what), el('span', words.who));
+      button.style.setProperty('--team', c.match[e.side].glow);
+      button.append(el('i'), el('b', words.what), el('time', matchClock(c.clock + e.t, c.half)), el('span', words.who));
       button.addEventListener('click', () => jump(e.t));
       row.append(button);
       return [row];
@@ -190,13 +244,13 @@ function drawSpells() {
   strip.width = strip.clientWidth * 2;
   strip.height = strip.clientHeight * 2;
   const g = strip.getContext('2d')!;
-  g.fillStyle = '#174a28';
+  g.fillStyle = '#211f5e';
   g.fillRect(0, 0, strip.width, strip.height);
   for (const s of possessionSpells(c)) {
     if (s.owner === '-') continue;
     const x = (s.from / c.duration) * strip.width;
     const w = ((s.to - s.from) / c.duration) * strip.width;
-    g.fillStyle = c.match[s.owner === 'h' ? 'home' : 'away'].colour;
+    g.fillStyle = c.match[s.owner === 'h' ? 'home' : 'away'].glow;
     // Each team keeps its own half of the ribbon, so colour is never the only clue.
     g.fillRect(x, s.owner === 'h' ? 0 : strip.height / 2, w, strip.height / 2);
   }
@@ -204,7 +258,11 @@ function drawSpells() {
 
 function layout() {
   if (!clip) return;
-  pitch.resize(clip, window.innerWidth <= 640);
+  const phone = window.innerWidth <= 640;
+  // On a phone the view from the stand is too small to read, so it is not offered.
+  $('above').hidden = phone;
+  const camera: Camera = phone ? 'upright' : pressed('above') ? 'top' : 'stand';
+  pitch.resize(clip, camera);
   drawSpells();
   showEvents();
   render();
@@ -212,10 +270,9 @@ function layout() {
 
 function showTeam(side: Side) {
   const team = clip!.match[side];
-  const swatch = el('i');
-  swatch.style.background = team.colour;
-  swatch.style.borderColor = team.ink;
-  $(side).replaceChildren(swatch, el('span', window.innerWidth <= 640 ? team.short : team.name));
+  const light = el('i');
+  light.style.setProperty('--team', team.glow);
+  $(side).replaceChildren(light, el('span', window.innerWidth <= 900 ? team.short : team.name));
 }
 
 async function load(id: string, at = 0) {
@@ -232,25 +289,37 @@ async function load(id: string, at = 0) {
     return;
   }
   time = Math.min(Math.max(at, 0), clip.duration);
-  for (const b of document.querySelectorAll<HTMLElement>('#clips button')) {
+  // A link to an exact moment should show that moment, not a button on top of it.
+  started = time > 0;
+  for (const b of document.querySelectorAll<HTMLElement>('#list button')) {
     b.setAttribute('aria-current', String(b.dataset.id === id));
-    if (b.dataset.id === id) $('clips').scrollLeft = b.offsetLeft - $('clips').offsetLeft - 16;
+    if (b.dataset.id === id) $('list').scrollLeft = b.offsetLeft - $('list').offsetLeft - 16;
   }
   document.title = `${clip.title} | ${clip.match.home.name} v ${clip.match.away.name}`;
   seek.max = String(clip.duration);
-  $('app').hidden = false;
+  for (const part of document.querySelectorAll<HTMLElement>('main, aside')) part.hidden = false;
   showTeam('home');
   showTeam('away');
-  select(null);
+  selected = null;
   layout();
+  select(null);
+  showPrompt();
 }
 
 $('play').addEventListener('click', () => setPlaying(!playing));
-$('speed').addEventListener('change', (e) => (speed = Number((e.target as HTMLSelectElement).value)));
+$('back').addEventListener('click', () => goTo(time - 5));
+$('forward').addEventListener('click', () => goTo(time + 5));
+$('start').addEventListener('click', () => (atEnd() ? open(nextGoal().id, true) : setPlaying(true)));
+$('again').addEventListener('click', () => setPlaying(true));
+$('speed').addEventListener('change', (e) => (speed = Number((e.target as HTMLInputElement).value)));
 seek.addEventListener('input', () => goTo(Number(seek.value)));
 $('all').addEventListener('change', () => { showEvents(); render(); });
-for (const id of ['names', 'trails'])
-  $(id).addEventListener('click', () => { $(id).setAttribute('aria-pressed', String(!pressed(id))); render(); });
+for (const id of ['names', 'trails', 'above'])
+  $(id).addEventListener('click', () => {
+    $(id).setAttribute('aria-pressed', String(!pressed(id)));
+    if (id === 'above') layout();
+    else render();
+  });
 canvas.addEventListener('click', (e) => {
   if (!clip) return;
   const box = canvas.getBoundingClientRect();
@@ -273,7 +342,7 @@ $('share').addEventListener('click', async () => {
 });
 window.addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement;
-  if (!clip || e.ctrlKey || e.metaKey || e.altKey || target.closest('button, select, input')) return;
+  if (!clip || e.ctrlKey || e.metaKey || e.altKey || target.closest('input') || (e.key === ' ' && target.closest('button'))) return;
   if (e.key === ' ') setPlaying(!playing);
   else if (e.key === 'ArrowLeft') goTo(time - 5);
   else if (e.key === 'ArrowRight') goTo(time + 5);
@@ -282,32 +351,44 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('resize', () => { if (clip) { showTeam('home'); showTeam('away'); layout(); } });
 
-const fromLink = () => {
+/** Open a goal chosen on the page, and keep the address in step so it can be shared. */
+async function open(id: string, play = false) {
+  history.replaceState(null, '', `#${id}`);
+  await load(id);
+  if (play && clip?.id === id) setPlaying(true);
+}
+
+function openFromLink() {
   const [id, at] = location.hash.slice(1).split('@');
-  return { id, at: Number(at) || 0 };
-};
+  const known = goals.some((g) => g.id === id);
+  return load(known ? id : goals[0].id, known ? Number(at) || 0 : 0);
+}
+
 const index = await getJson<{ credit: string; creditUrl: string; clips: ClipSummary[] }>('clips/index.json').catch((e: Error) => {
   fail(`${e.message} Reload the page to try again.`);
   return null;
 });
 if (index) {
+  goals = index.clips;
   const source = el('a', 'Bassek et al. 2025');
   source.href = index.creditUrl;
   $('credits').append(`${index.credit} `, source, '.');
-  for (const c of index.clips) {
-    const button = el('button', c.title);
-    button.dataset.id = c.id;
-    button.append(el('small', `${c.fixture}, ${c.minute}`));
-    button.addEventListener('click', () => { history.replaceState(null, '', `#${c.id}`); load(c.id); });
-    $('clips').append(button);
+  for (const fixture of new Set(goals.map((g) => g.fixture))) {
+    const group = el('section');
+    group.append(el('h2', fixture));
+    for (const goal of goals.filter((g) => g.fixture === fixture)) {
+      const button = el('button');
+      button.dataset.id = goal.id;
+      const minute = el('small', `${goal.minute}′ `);
+      minute.dataset.fixture = fixture;
+      button.append(el('b', goal.scorer), el('span', goal.score), minute);
+      button.addEventListener('click', () => open(goal.id, true));
+      group.append(button);
+    }
+    $('list').append(group);
   }
-  const open = () => {
-    const link = fromLink();
-    const known = index.clips.some((c) => c.id === link.id);
-    return load(known ? link.id : index.clips[0].id, known ? link.at : 0);
-  };
-  window.addEventListener('hashchange', open);
-  // Shirt numbers need this typeface. If it cannot load, the replay still works in a plain one.
-  await document.fonts.load('700 16px "Sofia Sans Extra Condensed Variable"', '0123456789').catch(() => {});
-  await open();
+  window.addEventListener('hashchange', openFromLink);
+  // The pitch is a drawing, so it needs the typeface ready. Without it, the replay still works in a plain one.
+  await document.fonts.load('700 16px "Saira Variable"', '0123456789').catch(() => {});
+  await openFromLink();
 }

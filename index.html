@@ -4,58 +4,74 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Match replay</title>
-    <meta name="description" content="Watch moments from real football matches from above, with every player and pass." />
-    <meta name="theme-color" content="#1d5a31" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7d46'/%3E%3Cpath d='M16 0v32' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
+    <meta name="description" content="Watch goals from real football matches in 3D, with every player and pass." />
+    <meta name="theme-color" content="#161442" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 8h18l6 17H1z' fill='%233a38a0' stroke='%237dffd6' stroke-width='2'/%3E%3Ccircle cx='16' cy='15' r='4' fill='%23fff'/%3E%3C/svg%3E" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <header>
-      <h1>Match replay</h1>
-      <nav id="clips" aria-label="Moments"></nav>
-    </header>
     <p id="problem" role="alert" hidden></p>
-    <main id="app" hidden>
-      <section class="stage" aria-label="Replay">
+    <div id="app">
+      <nav id="goals" aria-label="Goals">
+        <h1>Match replay</h1>
+        <div id="list"></div>
+      </nav>
+
+      <main hidden>
         <div class="score">
           <span class="team" id="home"></span>
           <strong id="score"></strong>
           <span class="team" id="away"></span>
           <span id="clock"></span>
         </div>
-        <canvas id="pitch" role="img" aria-label="The pitch seen from above. Select a player to follow them."></canvas>
+
+        <div class="pitch">
+          <canvas id="pitch" role="img" aria-label="The pitch with every player. Select a player to follow them."></canvas>
+          <div id="prompt">
+            <button id="start"></button>
+            <button id="again" hidden>Watch again</button>
+          </div>
+        </div>
+
         <div class="ribbon" id="ribbon">
           <div id="markers"></div>
           <canvas id="spells" aria-hidden="true"></canvas>
           <input id="seek" type="range" min="0" step="0.04" value="0" aria-label="Time in clip" />
         </div>
+
         <div class="controls">
-          <button id="play" class="primary">Play</button>
-          <label>Speed
-            <select id="speed">
-              <option value="0.25">0.25×</option>
-              <option value="0.5">0.5×</option>
-              <option value="1" selected>1×</option>
-              <option value="2">2×</option>
-              <option value="4">4×</option>
-            </select>
-          </label>
-          <button id="names" aria-pressed="false">Names</button>
-          <button id="trails" aria-pressed="false">Trails</button>
-          <button id="share">Copy link to this moment</button>
+          <fieldset id="speed">
+            <legend>Speed</legend>
+            <label><input type="radio" name="speed" value="0.25" /><span>¼×</span></label>
+            <label><input type="radio" name="speed" value="0.5" /><span>½×</span></label>
+            <label><input type="radio" name="speed" value="1" checked /><span>1×</span></label>
+            <label><input type="radio" name="speed" value="2" /><span>2×</span></label>
+          </fieldset>
+          <div class="transport">
+            <button id="back" aria-label="Back 5 seconds"><svg viewBox="0 0 24 24"><path d="M12 5 5 12l7 7M19 5l-7 7 7 7" /></svg></button>
+            <button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path class="go" d="M8 4.5v15l12-7.5z" /><path class="stop" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg></button>
+            <button id="forward" aria-label="Forward 5 seconds"><svg viewBox="0 0 24 24"><path d="m12 5 7 7-7 7M5 5l7 7-7 7" /></svg></button>
+          </div>
+          <div class="show">
+            <button id="names" aria-pressed="false">Names</button>
+            <button id="trails" aria-pressed="false">Trails</button>
+            <button id="above" aria-pressed="false">From above</button>
+          </div>
         </div>
-      </section>
-      <aside>
+      </main>
+
+      <aside hidden>
         <section id="player" aria-live="polite"></section>
         <section class="happened">
           <div class="heading">
             <h2>What happened</h2>
-            <label><input id="all" type="checkbox" checked /> Show passes</label>
+            <label><input id="all" type="checkbox" checked /> Passes</label>
           </div>
           <ol id="events"></ol>
         </section>
+        <button id="share">Copy link to this moment</button>
       </aside>
-    </main>
+    </div>
     <footer id="credits"></footer>
   </body>
 </html>

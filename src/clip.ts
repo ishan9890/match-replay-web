@@ -27,6 +27,8 @@ export interface Team {
   short: string;
   colour: string;
   ink: string;
+  /** Brighter version of the team colour, for light on a dark pitch. */
+  glow: string;
 }
 
 export interface ClipFile {
@@ -58,7 +60,9 @@ export interface Clip extends Omit<ClipFile, 'positions'> {
 
 export interface ClipSummary {
   id: string;
-  title: string;
+  scorer: string;
+  /** Score after the goal. */
+  score: string;
   fixture: string;
   minute: string;
 }

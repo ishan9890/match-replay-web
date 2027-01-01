@@ -115,8 +115,8 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(self.index["clips"][0]["fixture"], "HOM v AWY")
 
     def test_every_goal_gets_its_own_clip(self):
-        self.assertEqual([(c["id"], c["title"]) for c in self.index["clips"]],
-                         [("x-1-2", "Nine, 2:0"), ("x-1", "Keeper own goal, 1:0")])
+        self.assertEqual([(c["id"], c["scorer"], c["score"]) for c in self.index["clips"]],
+                         [("x-1-2", "Nine", "2:0"), ("x-1", "Keeper own goal", "1:0")])
 
     def test_football_minutes(self):
         minute = export_clips.football_minute
