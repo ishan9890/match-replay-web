@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from array import array
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
@@ -31,7 +32,8 @@ EVENTS = "<PutDataRequest>" + "".join([
     event("15:30:00.000", '<KickOff GameSection="firstHalf" TeamLeft="T1"><Play Team="T1" Player="P1" Evaluation="successfullyCompleted"><Pass/></Play></KickOff>'),
     event("15:30:03.000", '<OwnGoal Team="T2" Player="P2"/>'),
     event("15:30:11.000", '<Play Team="T1" Player="P1" Evaluation="successfullyCompleted" Recipient="P3"><Pass/></Play>'),
-    event("15:30:12.000", '<ShotAtGoal Team="T1" Player="P1"><SuccessfulShot/></ShotAtGoal>'),
+    event("15:30:12.500", '<ShotAtGoal Team="T1" Player="P1"><SuccessfulShot/></ShotAtGoal>')
+    .replace("EventTime", 'CalculatedTimestamp="2023-01-01T15:30:12.000+01:00" EventTime'),
     event("15:30:13.000", '<Foul TeamFouler="T2" Fouler="P2" Fouled="P1"/>'),
     event("15:30:30.000", '<ShotAtGoal Team="T2" Player="P2"><ShotWide/></ShotAtGoal>'),
     event("15:30:12.500", '<Substitution Team="T1" PlayerIn="P3" PlayerOut="P1"/>'),
@@ -74,6 +76,21 @@ class ExportTest(unittest.TestCase):
     def test_window_and_clock(self):
         self.assertEqual(self.clip["frameCount"], 101)
         self.assertEqual(self.clip["clock"], 10)
+
+    def test_events_are_moved_onto_the_clock_of_the_cameras(self):
+        """The ball passes a player once. An event typed in two seconds late must land on that moment."""
+        half = export_clips.Half()
+        start = datetime.fromisoformat("2023-01-01T14:30:00+00:00")
+        half.add("ball", [(100 + n, abs(n - 200) * 20, 0) for n in range(600)])
+        half.add("P", [(100 + n, 0, 0) for n in range(600)])
+        half.start = start
+        late = [{"kind": "pass", "player": "P", "when": start + timedelta(seconds=10)}]
+        delay, before, after = export_clips.event_delay(half, late)
+        self.assertEqual((delay, before, after), (50, [10], [0]))
+
+    def test_a_goal_uses_the_exact_moment_of_the_shot(self):
+        # Typed in at 12.5 s, struck at 12.0 s.
+        self.assertEqual(self.clip["events"][1]["t"], 2)
 
     def test_positions_are_centimetres_with_gaps_kept(self):
         # Frame 250 is the first: ball, home player, away player.

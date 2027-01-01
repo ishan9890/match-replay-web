@@ -14,13 +14,15 @@ import math
 import sys
 import xml.etree.ElementTree as ET
 from array import array
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 from statistics import median
 
 MISSING = -32768
 HALVES = {"firstHalf": 1, "secondHalf": 2}
 SHOTS = {"ShotWide", "SavedShot", "BlockedShot", "ShotWoodWork", "OtherShot"}
+STRUCK = {"shot", "goal", "penalty"}
+FPS = 25
 SET_PIECES = {
     "CornerKick": "corner",
     "ThrowIn": "throw",
@@ -89,6 +91,8 @@ def read_events(source, teams):
         for c in reversed(chain):
             values.update(c.attrib)
         when = datetime.fromisoformat(node.get("EventTime"))
+        # Shots also carry the moment the ball was struck, matched to the positions by the data's authors.
+        exact = node.get("CalculatedTimestamp")
         if "KickOff" in names and "GameSection" in chain[names.index("KickOff")].attrib:
             kickoffs.append((HALVES.get(values["GameSection"]), when))
         kind = next((SET_PIECES[n] for n in names if n in SET_PIECES), None)
@@ -114,46 +118,115 @@ def read_events(source, teams):
         if team not in teams:
             continue
         events.append({
-            "when": when, "kind": kind, "side": teams[team]["side"],
+            "when": when, "exact": datetime.fromisoformat(exact) if exact and kind in STRUCK else None,
+            "kind": kind, "side": teams[team]["side"],
             "player": player, "receiver": receiver, "success": success,
         })
-    events.sort(key=lambda e: e["when"])
-    return dict(kickoffs), events
+    kickoffs = dict(kickoffs)
+    for e in events:
+        # A kick-off is the first event of its half, so the latest one that has started is the right half.
+        e["half"] = max((h for h, start in kickoffs.items() if start <= e["when"]), default=1)
+    return kickoffs, events
 
 
-def read_frames(source, windows):
-    """Stream the large positions file, keeping only frames inside the wanted time windows."""
-    kept = [{} for _ in windows]
-    section = person = team = None
+class Half:
+    """Every position in one half, held as whole centimetres so a full match fits in memory."""
+
+    def __init__(self):
+        self.first = None
+        self.start = None
+        self.xy = {}
+        self.possession = {}
+
+    def add(self, key, frames):
+        """The ball goes in first, because its first frame starts the count."""
+        if key == "ball":
+            self.first = frames[0][0]
+        track = array("h")
+        for n, x, y in frames:
+            at = (n - self.first) * 2
+            if at < 0:
+                continue
+            track.extend([MISSING] * (at - len(track)))
+            track.extend((x, y))
+        self.xy[key] = track
+
+    def at(self, key, frame):
+        track = self.xy.get(key)
+        if track is None or frame < 0 or frame * 2 >= len(track) or track[frame * 2] == MISSING:
+            return None
+        return track[frame * 2], track[frame * 2 + 1]
+
+    def frame(self, when):
+        return round((when - self.start).total_seconds() * FPS)
+
+
+def read_positions(source):
+    """Stream the large positions file one player at a time."""
+    halves = {1: Half(), 2: Half()}
+    waiting = []
+    rows, live, half, key, began = [], {}, None, None, None
     for step, node in ET.iterparse(source, events=("start", "end")):
-        if node.tag == "FrameSet":
-            if step == "start":
-                section = HALVES.get(node.get("GameSection"))
-                team, person = node.get("TeamId"), node.get("PersonId")
-            else:
-                node.clear()
+        if node.tag == "FrameSet" and step == "start":
+            half = HALVES.get(node.get("GameSection"))
+            key = "ball" if (node.get("TeamId") or "").upper() == "BALL" else node.get("PersonId")
+            rows, live, began = [], {}, None
         elif node.tag == "Frame" and step == "end":
-            stamp = node.get("T")
-            for (half, start, end), store in zip(windows, kept):
-                # Both are written in UTC in the same way, so text order is time order.
-                if half == section and start <= stamp <= end:
-                    key = "ball" if team.upper() == "BALL" else person
-                    store.setdefault(key, {})[int(node.get("N"))] = dict(node.attrib)
+            n = int(node.get("N"))
+            rows.append((n, centimetres(node.get("X")), centimetres(node.get("Y"))))
+            if key == "ball":
+                began = began or datetime.fromisoformat(node.get("T"))
+                if node.get("BallStatus") == "1":
+                    live[n] = {"1": "h", "2": "a"}.get(node.get("BallPossession"), "-")
             node.clear()
-    return kept
+        elif node.tag == "FrameSet" and step == "end":
+            if half and rows:
+                if key == "ball":
+                    halves[half].add(key, rows)
+                    halves[half].start = began
+                    halves[half].possession = {n - rows[0][0]: v for n, v in live.items()}
+                else:
+                    waiting.append((half, key, array("i", [v for row in rows for v in row])))
+            node.clear()
+    # Players wait until the end because the ball can come last in the file.
+    for half, key, flat in waiting:
+        if halves[half].first is None:
+            raise ValueError(f"No ball positions in half {half}")
+        halves[half].add(key, list(zip(flat[::3], flat[1::3], flat[2::3])))
+    return halves
+
+
+def gaps(positions, passes, shift):
+    """Distance in metres between ball and passer at each pass, if events ran `shift` frames late."""
+    found = []
+    for frame, player in passes:
+        ball, feet = positions.at("ball", frame - shift), positions.at(player, frame - shift)
+        if ball and feet:
+            found.append(math.hypot(ball[0] - feet[0], ball[1] - feet[1]) / 100)
+    return found
+
+
+def event_delay(positions, events):
+    """Frames by which the event clock runs late, found where passers are closest to the ball.
+
+    Events were typed in by people watching, on a different clock from the cameras.
+    """
+    passes = [(positions.frame(e["when"]), e["player"]) for e in events if e["kind"] == "pass" and e["player"]]
+    best = min(range(-5 * FPS, 5 * FPS + 1), key=lambda s: (median(gaps(positions, passes, s) or [math.inf]), abs(s)))
+    return best, gaps(positions, passes, 0), gaps(positions, passes, best)
 
 
 def find_goals(job, teams, settings, kickoffs, events):
-    """One clip per goal, named after the scorer and the new score."""
+    """One clip per goal, named after the scorer and the new score. Times are frames within the half."""
     players = {pid: p for t in teams.values() for pid, p in t["players"].items()}
     score = {"home": 0, "away": 0}
     clips = []
     for e in events:
         if e["kind"] != "goal":
             continue
+        before = [score["home"], score["away"]]
         score[e["side"]] += 1
-        half = max(h for h, start in kickoffs.items() if start <= e["when"])
-        minute = football_minute((e["when"] - kickoffs[half]).total_seconds(), half)
+        minute = football_minute((e["frame"] - kickoffs[e["half"]]) / FPS, e["half"])
         player = players.get(e["player"])
         scorer = player["name"] if player else job["teams"][e["side"]]["short"]
         if player and player["side"] != e["side"]:
@@ -163,9 +236,9 @@ def find_goals(job, teams, settings, kickoffs, events):
         clips.append({
             "id": f"{name}-{repeat + 1}" if repeat else name,
             "title": f"{scorer}, {score['home']}:{score['away']}",
-            "minute": f"{minute} min", "half": half, "teams": job["teams"],
-            "start": max(kickoffs[half], e["when"] - timedelta(seconds=settings["before"])),
-            "end": e["when"] + timedelta(seconds=settings["after"]),
+            "minute": f"{minute} min", "half": e["half"], "teams": job["teams"], "score": before,
+            "start": max(kickoffs[e["half"]], e["frame"] - settings["before"] * FPS),
+            "end": e["frame"] + settings["after"] * FPS,
         })
     return clips
 
@@ -176,74 +249,43 @@ def football_minute(seconds, half):
     return f"{half * 45}+{minute - 45}" if minute > 45 else str(minute + (half - 1) * 45)
 
 
-def ball_distance(clip_xy, players, event, fps=25):
-    """How far the ball is from the player at an event, in metres. Small means the two sources agree."""
-    ids = [p["id"] for p in players]
-    if event["player"] not in ids:
-        return None
-    row = round(event["t"] * fps) * (len(ids) + 1) * 2
-    col = row + (ids.index(event["player"]) + 1) * 2
-    values = clip_xy[row], clip_xy[row + 1], clip_xy[col], clip_xy[col + 1]
-    return None if MISSING in values else math.hypot(values[0] - values[2], values[1] - values[3]) / 100
-
-
 def centimetres(value):
     number = float(value)
     return round(number * 100) if math.isfinite(number) else MISSING
 
 
-def build_clip(spec, match, teams, kickoff, events, frames):
-    ball = frames.get("ball")
-    if not ball:
-        raise ValueError(f"{spec['id']}: no ball positions in this window")
-    numbers = sorted(ball)
-    first = datetime.fromisoformat(ball[numbers[0]]["T"])
-    numbers = list(range(numbers[0], numbers[-1] + 1))
-    everyone = {pid: p for team in teams.values() for pid, p in team["players"].items()}
+def build_clip(spec, match, positions, kickoff, events):
+    teams = match["teams"]
+    frames = range(spec["start"], spec["end"] + 1)
     players = sorted(
-        (everyone[pid] for pid in frames if pid in everyone),
+        (p for t in teams.values() for pid, p in t["players"].items() if any(positions.at(pid, f) for f in frames)),
         key=lambda p: (p["side"] != "home", p["number"]),
     )
     xy = array("h")
-    possession = []
-    for n in numbers:
+    for f in frames:
         for key in ["ball", *(p["id"] for p in players)]:
-            frame = frames[key].get(n)
-            xy.extend([centimetres(frame["X"]), centimetres(frame["Y"])] if frame else [MISSING, MISSING])
-        state = ball.get(n, {})
-        live = state.get("BallStatus") == "1"
-        possession.append({"1": "h", "2": "a"}.get(state.get("BallPossession"), "-") if live else "-")
-    duration = (len(numbers) - 1) / 25
-    score = [0, 0]
-    inside = []
-    on_pitch = {p["id"] for p in players}
-    for e in events:
-        t = (e["when"] - first).total_seconds()
-        if t < 0 and e["kind"] == "goal":
-            score[e["side"] == "away"] += 1
-        if 0 <= t <= duration:
-            inside.append({
-                "t": round(t, 2), "kind": e["kind"], "side": e["side"],
-                "player": e["player"] if e["player"] in on_pitch else None,
-                "receiver": e["receiver"] if e["receiver"] in on_pitch else None,
-                "success": e["success"],
-            })
-    half = spec["half"]
-    by_side = {t["side"]: {"name": t["name"], **spec["teams"][t["side"]]} for t in teams.values()}
-    distances = [d for e in inside if e["kind"] == "pass" and (d := ball_distance(xy, players, e)) is not None]
+            xy.extend(positions.at(key, f) or (MISSING, MISSING))
     if sys.byteorder == "big":
         xy.byteswap()
+    on_pitch = {p["id"] for p in players}
+    inside = [{
+        "t": (e["frame"] - spec["start"]) / FPS, "kind": e["kind"], "side": e["side"],
+        "player": e["player"] if e["player"] in on_pitch else None,
+        "receiver": e["receiver"] if e["receiver"] in on_pitch else None,
+        "success": e["success"],
+    } for e in events if e["half"] == spec["half"] and e["frame"] in frames]
+    sides = {t["side"]: {"name": t["name"], **spec["teams"][t["side"]]} for t in teams.values()}
     return {
         "version": 1, "id": spec["id"], "title": spec["title"],
-        "match": {"competition": match["competition"], "date": match["date"], **by_side},
-        "score": score, "half": half,
-        "clock": round((first - kickoff).total_seconds() + (half - 1) * 2700, 2),
-        "fps": 25, "frameCount": len(numbers),
+        "match": {"competition": match["competition"], "date": match["date"], "home": sides["home"], "away": sides["away"]},
+        "score": spec["score"], "half": spec["half"],
+        "clock": (spec["start"] - kickoff) / FPS + (spec["half"] - 1) * 2700,
+        "fps": FPS, "frameCount": len(frames),
         "pitch": {"length": match["length"], "width": match["width"]},
         "players": players, "events": inside,
         "positions": base64.b64encode(xy.tobytes()).decode(),
-        "possession": "".join(possession),
-    }, distances
+        "possession": "".join(positions.possession.get(f, "-") for f in frames),
+    }
 
 
 def main(argv=None):
@@ -260,21 +302,32 @@ def main(argv=None):
             match = read_match(f)
         with open_data(args.data, match_id, "events") as f:
             kickoffs, events = read_events(f, match["teams"])
-        specs = find_goals(job, match["teams"], settings, kickoffs, events)
-        windows = [(s["half"], *(s[k].astimezone(timezone.utc).isoformat("T", "milliseconds") for k in ("start", "end"))) for s in specs]
         with open_data(args.data, match_id, "positions") as f:
-            found = read_frames(f, windows)
-        for spec, frames in zip(specs, found):
-            clip, distances = build_clip(spec, match, match["teams"], kickoffs[spec["half"]], events, frames)
+            halves = read_positions(f)
+        start_frames = {}
+        for half, positions in halves.items():
+            if positions.first is None:
+                continue
+            # Each half has its own first frame, so a delay is measured for each.
+            in_half = [e for e in events if e["half"] == half]
+            delay, before, after = event_delay(positions, in_half)
+            for e in in_half:
+                e["frame"] = positions.frame(e["exact"]) if e["exact"] else positions.frame(e["when"]) - delay
+            start_frames[half] = positions.frame(kickoffs[half]) - delay
+            if after:
+                print(f"{job['slug']} half {half}: events {delay / FPS:+.2f} s, {len(after)} passes, "
+                      f"ball to passer {median(before):.1f} m before and {median(after):.1f} m after")
+        events.sort(key=lambda e: (e["half"], e["frame"]))
+        for spec in find_goals(job, match["teams"], settings, start_frames, events):
+            clip = build_clip(spec, match, halves[spec["half"]], start_frames[spec["half"]], events)
             text = json.dumps(clip, ensure_ascii=False, separators=(",", ":"))
             (args.out / f"{spec['id']}.json").write_text(text, encoding="utf-8")
             summaries.append({
                 "id": spec["id"], "title": spec["title"], "minute": spec["minute"],
                 "fixture": f"{clip['match']['home']['short']} v {clip['match']['away']['short']}",
             })
-            gap = f"{median(distances):.1f} m" if distances else "unknown"
             print(f"{spec['id']}: {clip['frameCount']} frames, {len(clip['players'])} players, "
-                  f"{len(clip['events'])} events, {len(text) // 1024} KB, ball to passer {gap}")
+                  f"{len(clip['events'])} events, {len(text) // 1024} KB")
     summaries.sort(key=lambda c: c["id"] != settings["first"])
     index = {"credit": CREDIT, "creditUrl": CREDIT_URL, "clips": summaries}
     (args.out / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
