@@ -5,38 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Match replay</title>
     <meta name="description" content="Watch goals from real football matches in 3D, with every player and pass." />
-    <meta name="theme-color" content="#161442" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 8h18l6 17H1z' fill='%233a38a0' stroke='%237dffd6' stroke-width='2'/%3E%3Ccircle cx='16' cy='15' r='4' fill='%23fff'/%3E%3C/svg%3E" />
+    <meta name="theme-color" content="#bfe1f1" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 8h18l6 17H1z' fill='%232c8049' stroke='%23ffd91a' stroke-width='2'/%3E%3Ccircle cx='16' cy='15' r='4' fill='%23fff'/%3E%3C/svg%3E" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
     <p id="problem" role="alert" hidden></p>
     <div id="app">
-      <nav id="goals" aria-label="Goals">
+      <header>
         <h1>Match replay</h1>
-        <div id="list"></div>
-      </nav>
+        <nav id="list" aria-label="Goals"></nav>
+      </header>
 
       <main hidden>
-        <div class="score">
-          <span class="team" id="home"></span>
-          <strong id="score"></strong>
-          <span class="team" id="away"></span>
-          <span id="clock"></span>
-        </div>
-
-        <div class="pitch">
-          <canvas id="pitch" role="img" aria-label="The pitch with every player. Select a player to follow them."></canvas>
-          <div id="prompt">
-            <button id="start"></button>
-            <button id="again" hidden>Watch again</button>
+        <div class="stage">
+          <div class="board" id="board">
+            <div class="panel" id="home"></div>
+            <div class="result"><strong id="score"></strong><span id="clock"></span></div>
+            <div class="panel" id="away"></div>
+          </div>
+          <div class="pitch">
+            <canvas id="pitch" role="img" aria-label="The pitch with every player. Select a player to follow them."></canvas>
+            <div id="prompt">
+              <button id="start"></button>
+              <button id="again" hidden>Watch again</button>
+            </div>
           </div>
         </div>
 
-        <div class="ribbon" id="ribbon">
-          <div id="markers"></div>
-          <canvas id="spells" aria-hidden="true"></canvas>
-          <input id="seek" type="range" min="0" step="0.04" value="0" aria-label="Time in clip" />
+        <div class="timeline">
+          <div class="key" id="key"></div>
+          <div class="ribbon" id="ribbon">
+            <div id="markers"></div>
+            <canvas id="spells" aria-hidden="true"></canvas>
+            <input id="seek" type="range" min="0" step="0.04" value="0" aria-label="Time in clip" />
+          </div>
         </div>
 
         <div class="controls">
@@ -61,7 +64,10 @@
       </main>
 
       <aside hidden>
-        <section id="player" aria-live="polite"></section>
+        <section>
+          <label class="follow">Follow a player <select id="follow"></select></label>
+          <div id="player"></div>
+        </section>
         <section class="happened">
           <div class="heading">
             <h2>What happened</h2>
