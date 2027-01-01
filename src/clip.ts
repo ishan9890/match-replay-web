@@ -27,7 +27,7 @@ export interface Team {
   short: string;
   colour: string;
   ink: string;
-  /** Brighter version of the team colour, for light on a dark pitch. */
+  /** Brighter version of the team colour, for thin trails on the grass. */
   glow: string;
 }
 

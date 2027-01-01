@@ -5,15 +5,16 @@ every pass, and the 40 seconds that led to each goal.
 
 **[Open the live site](https://ishan9890.github.io/match-replay-web/)**
 
-![A goal replayed from the stand, with the goal list, event list and possession ribbon](docs/replay.png)
+![A goal replayed from the stand, with the goals along the top, the score on the touchline board and the event list](docs/replay.png)
 
 ## What you can do
 
-- Pick any of seven goals, then go straight on to the next one.
+- Pick any of seven goals, in the order they were scored, then go straight on to
+  the next one. The touchline board shows who scored.
 - Look across the pitch from the stand, or switch to the view from above.
 - Click a shot, foul or pass to jump to it.
-- Select a player to see their speed through the clip and the distance they ran.
-- See who had the ball, second by second, in the ribbon under the pitch.
+- Select a player on the pitch or from the list to see their speed through the clip and the distance they ran.
+- See who had the ball, second by second, with one lane per team under the pitch.
 - Copy a link that opens at an exact moment.
 
 Keys: Space plays and pauses, Left and Right move five seconds. On a phone the
@@ -109,4 +110,4 @@ python -m unittest discover tests
 - Builds on ideas from [pitch-replay](https://github.com/Sujar-Henry/pitch-replay)
   by Sujar Henry, a desktop replay viewer, including how speed is measured. The
   code here was written separately.
-- Typeface: Saira, under the SIL Open Font License.
+- Typeface: Anek Latin, under the SIL Open Font License.

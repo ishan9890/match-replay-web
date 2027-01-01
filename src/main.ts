@@ -1,10 +1,10 @@
-import '@fontsource-variable/saira/wdth.css';
+import '@fontsource-variable/anek-latin/wdth.css';
 import './style.css';
 import { currentEvent, matchClock, playerTotals, possessionShare, possessionSpells, scoreAt, speedAt } from './analysis';
-import { decodeClip, type Clip, type ClipFile, type ClipSummary, type Side } from './clip';
+import { decodeClip, type Clip, type ClipFile, type ClipSummary, type Team } from './clip';
 import { PitchView } from './pitch';
 import type { Camera } from './project';
-import { describe, isKeyEvent } from './words';
+import { describe, isKeyEvent, nameOf } from './words';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') => {
@@ -16,6 +16,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className 
 
 /** Start a little early, so you see how the moment came about. */
 const LEAD_IN_S = 1.5;
+/** How long the touchline board shows the scorer after a goal. */
+const GOAL_BOARD_S = 4;
 
 const canvas = $<HTMLCanvasElement>('pitch');
 const pitch = new PitchView(canvas);
@@ -31,6 +33,7 @@ let highlighted = -2;
 let loading = 0;
 let started = false;
 let goals: ClipSummary[] = [];
+let boardShows = '';
 
 function fail(message: string) {
   $('problem').textContent = message;
@@ -93,6 +96,7 @@ function render() {
   const clock = matchClock(clip.clock + time, clip.half);
   $('clock').textContent = clock;
   $('score').textContent = scoreAt(clip, time).join(' : ');
+  showBoard();
   seek.value = String(time);
   seek.setAttribute('aria-valuetext', clock);
   if (selected) {
@@ -124,37 +128,16 @@ function render() {
 function showPlayer() {
   const box = $('player');
   box.replaceChildren();
-  if (!clip) return;
+  $<HTMLSelectElement>('follow').value = String(selected ?? '');
+  if (!clip || !selected || !totals) return;
   const c = clip;
-  if (!selected || !totals) {
-    const share = possessionShare(c);
-    if (share) {
-      const percent = Math.round(share.home * 100);
-      const bar = el('div', '', 'share-bar');
-      const text = el('div', '', 'share-text');
-      for (const [side, part] of [['home', percent], ['away', 100 - percent]] as const) {
-        const piece = el('i');
-        piece.style.cssText = `flex: ${part}; --team: ${c.match[side].glow}`;
-        bar.append(piece);
-        text.append(el('span', `${c.match[side].short} ${part}%`));
-      }
-      box.append(el('h2', 'Time on the ball'), bar, text);
-    }
-    box.append(el('p', 'Select a player on the pitch to see how fast and far they run.'));
-    return;
-  }
   const player = c.players[selected - 1];
-  const top = el('div', '', 'top');
-  const close = el('button', 'Close');
-  close.addEventListener('click', () => select(null));
-  top.append(el('h2', player.name), close);
   const now = el('div', '', 'now');
   const number = el('span');
   number.dataset.now = '';
   now.append(number, el('small', ' km/h now'));
   const fastest = totals.topSpeed === null ? 'Top speed not known' : `Top speed ${totals.topSpeed.toFixed(0)} km/h`;
   box.append(
-    top,
     el('p', `${c.match[player.side].name}, number ${player.number}`),
     now,
     speedGraph(c, selected),
@@ -206,8 +189,11 @@ function showEvents() {
       const button = el('button');
       const words = describe(c, e);
       button.dataset.index = String(index);
-      button.style.setProperty('--team', c.match[e.side].glow);
-      button.append(el('i'), el('b', words.what), el('time', matchClock(c.clock + e.t, c.half)), el('span', words.who));
+      button.className = e.kind;
+      // The same numbered disc as on the pitch, so the list and the picture match.
+      const disc = el('i', String(c.players.find((p) => p.id === e.player)?.number ?? ''));
+      paint(disc, c.match[e.side]);
+      button.append(disc, el('b', words.what), el('time', matchClock(c.clock + e.t, c.half)), el('span', words.who));
       button.addEventListener('click', () => jump(e.t));
       row.append(button);
       return [row];
@@ -244,13 +230,13 @@ function drawSpells() {
   strip.width = strip.clientWidth * 2;
   strip.height = strip.clientHeight * 2;
   const g = strip.getContext('2d')!;
-  g.fillStyle = '#211f5e';
+  g.fillStyle = '#8fc3dc';
   g.fillRect(0, 0, strip.width, strip.height);
   for (const s of possessionSpells(c)) {
     if (s.owner === '-') continue;
     const x = (s.from / c.duration) * strip.width;
     const w = ((s.to - s.from) / c.duration) * strip.width;
-    g.fillStyle = c.match[s.owner === 'h' ? 'home' : 'away'].glow;
+    g.fillStyle = c.match[s.owner === 'h' ? 'home' : 'away'].colour;
     // Each team keeps its own half of the ribbon, so colour is never the only clue.
     g.fillRect(x, s.owner === 'h' ? 0 : strip.height / 2, w, strip.height / 2);
   }
@@ -268,11 +254,53 @@ function layout() {
   render();
 }
 
-function showTeam(side: Side) {
-  const team = clip!.match[side];
-  const light = el('i');
-  light.style.setProperty('--team', team.glow);
-  $(side).replaceChildren(light, el('span', window.innerWidth <= 900 ? team.short : team.name));
+function paint(node: HTMLElement, team: Team) {
+  node.style.setProperty('--team', team.colour);
+  node.style.setProperty('--on-team', team.ink);
+}
+
+/** The board along the touchline: both teams, and for a moment after a goal, who scored it. */
+function showBoard() {
+  if (!clip) return;
+  const c = clip;
+  const goal = c.events.find((e) => e.kind === 'goal' && e.t <= time && time < e.t + GOAL_BOARD_S);
+  const short = window.innerWidth <= 1000;
+  const shows = `${c.id} ${goal?.t} ${short}`;
+  if (shows === boardShows) return;
+  boardShows = shows;
+  for (const side of ['home', 'away'] as const) {
+    const team = c.match[goal?.side ?? side];
+    const name = short ? team.short : team.name;
+    const text = !goal ? name : side === 'home' ? 'Goal' : (nameOf(c, goal.player) ?? name);
+    paint($(side), team);
+    $(side).replaceChildren(el('span', text));
+  }
+}
+
+/** Whose half of the ribbon is whose, and how much of the ball each team had. */
+function showKey() {
+  const share = clip && possessionShare(clip);
+  $('key').hidden = !share;
+  if (!clip || !share) return;
+  const percent = Math.round(share.home * 100);
+  $('key').replaceChildren(
+    el('span', `${clip.match.home.short} ${percent}% of the ball`),
+    el('span', `${clip.match.away.short} ${100 - percent}% of the ball`),
+  );
+}
+
+function listPlayers() {
+  if (!clip) return;
+  const c = clip;
+  $('follow').replaceChildren(
+    new Option('Choose a player', ''),
+    ...(['home', 'away'] as const).map((side) => {
+      const group = el('optgroup');
+      group.label = c.match[side].name;
+      c.players.forEach((p, i) => p.side === side && group.append(new Option(`${p.number} ${p.name}`, String(i + 1))));
+      return group;
+    }),
+  );
 }
 
 async function load(id: string, at = 0) {
@@ -298,8 +326,8 @@ async function load(id: string, at = 0) {
   document.title = `${clip.title} | ${clip.match.home.name} v ${clip.match.away.name}`;
   seek.max = String(clip.duration);
   for (const part of document.querySelectorAll<HTMLElement>('main, aside')) part.hidden = false;
-  showTeam('home');
-  showTeam('away');
+  showKey();
+  listPlayers();
   selected = null;
   layout();
   select(null);
@@ -313,6 +341,7 @@ $('start').addEventListener('click', () => (atEnd() ? open(nextGoal().id, true) 
 $('again').addEventListener('click', () => setPlaying(true));
 $('speed').addEventListener('change', (e) => (speed = Number((e.target as HTMLInputElement).value)));
 seek.addEventListener('input', () => goTo(Number(seek.value)));
+$('follow').addEventListener('change', (e) => select(Number((e.target as HTMLSelectElement).value) || null));
 $('all').addEventListener('change', () => { showEvents(); render(); });
 for (const id of ['names', 'trails', 'above'])
   $(id).addEventListener('click', () => {
@@ -342,14 +371,14 @@ $('share').addEventListener('click', async () => {
 });
 window.addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement;
-  if (!clip || e.ctrlKey || e.metaKey || e.altKey || target.closest('input') || (e.key === ' ' && target.closest('button'))) return;
+  if (!clip || e.ctrlKey || e.metaKey || e.altKey || target.closest('input, select') || (e.key === ' ' && target.closest('button'))) return;
   if (e.key === ' ') setPlaying(!playing);
   else if (e.key === 'ArrowLeft') goTo(time - 5);
   else if (e.key === 'ArrowRight') goTo(time + 5);
   else return;
   e.preventDefault();
 });
-window.addEventListener('resize', () => { if (clip) { showTeam('home'); showTeam('away'); layout(); } });
+window.addEventListener('resize', () => { if (clip) layout(); });
 
 /** Open a goal chosen on the page, and keep the address in step so it can be shared. */
 async function open(id: string, play = false) {
@@ -358,10 +387,12 @@ async function open(id: string, play = false) {
   if (play && clip?.id === id) setPlaying(true);
 }
 
+let first = '';
+
 function openFromLink() {
   const [id, at] = location.hash.slice(1).split('@');
   const known = goals.some((g) => g.id === id);
-  return load(known ? id : goals[0].id, known ? Number(at) || 0 : 0);
+  return load(known ? id : first, known ? Number(at) || 0 : 0);
 }
 
 const index = await getJson<{ credit: string; creditUrl: string; clips: ClipSummary[] }>('clips/index.json').catch((e: Error) => {
@@ -369,26 +400,28 @@ const index = await getJson<{ credit: string; creditUrl: string; clips: ClipSumm
   return null;
 });
 if (index) {
-  goals = index.clips;
+  first = index.clips[0].id;
+  // Each match reads left to right in the order its goals were scored.
+  const fixtures = [...new Set(index.clips.map((g) => g.fixture))];
+  goals = fixtures.flatMap((f) => index.clips.filter((g) => g.fixture === f).sort((a, b) => parseInt(a.minute) - parseInt(b.minute)));
   const source = el('a', 'Bassek et al. 2025');
   source.href = index.creditUrl;
   $('credits').append(`${index.credit} `, source, '.');
-  for (const fixture of new Set(goals.map((g) => g.fixture))) {
+  for (const fixture of fixtures) {
     const group = el('section');
-    group.append(el('h2', fixture));
+    const row = el('div');
+    group.append(el('h2', fixture), row);
     for (const goal of goals.filter((g) => g.fixture === fixture)) {
       const button = el('button');
       button.dataset.id = goal.id;
-      const minute = el('small', `${goal.minute}′ `);
-      minute.dataset.fixture = fixture;
-      button.append(el('b', goal.scorer), el('span', goal.score), minute);
+      button.append(el('b', goal.scorer), el('span', `${goal.minute}′`), el('span', goal.score));
       button.addEventListener('click', () => open(goal.id, true));
-      group.append(button);
+      row.append(button);
     }
     $('list').append(group);
   }
   window.addEventListener('hashchange', openFromLink);
   // The pitch is a drawing, so it needs the typeface ready. Without it, the replay still works in a plain one.
-  await document.fonts.load('700 16px "Saira Variable"', '0123456789').catch(() => {});
+  await document.fonts.load('700 16px "Anek Latin Variable"', '0123456789').catch(() => {});
   await openFromLink();
 }
