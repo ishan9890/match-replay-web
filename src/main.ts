@@ -307,6 +307,7 @@ if (index) {
     return load(known ? link.id : index.clips[0].id, known ? link.at : 0);
   };
   window.addEventListener('hashchange', open);
-  await document.fonts.load('700 16px "Sofia Sans Extra Condensed Variable"');
+  // Shirt numbers need this typeface. If it cannot load, the replay still works in a plain one.
+  await document.fonts.load('700 16px "Sofia Sans Extra Condensed Variable"', '0123456789').catch(() => {});
   await open();
 }
