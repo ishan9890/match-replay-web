@@ -1,0 +1,87 @@
+:root {
+  --turf: #1d5a31;
+  --turf-deep: #174a28;
+  --chalk: #f3f7ee;
+  --ink: #10241a;
+  --muted: #4d6355;
+  --flag: #ffd84a;
+  font-family: 'Sofia Sans Variable', system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--chalk);
+  background: var(--turf);
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1500px; padding: 1rem 1.5rem 2rem; }
+h1, h2, .score, #clock { font-family: 'Sofia Sans Extra Condensed Variable', sans-serif; line-height: 1; }
+h1 { font-size: 2rem; font-weight: 800; margin: 0; white-space: nowrap; }
+h2 { font-size: 1.5rem; font-weight: 700; margin: 0; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--flag); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1rem; }
+#clips { display: flex; gap: .4rem; overflow-x: auto; padding: 3px; }
+#clips button { flex: none; text-align: left; background: none; border: 0; border-bottom: 3px solid transparent; padding: .3rem .7rem; cursor: pointer; line-height: 1.25; }
+#clips button small { display: block; font-size: .85rem; opacity: .85; }
+#clips button:hover { background: var(--turf-deep); }
+#clips button[aria-current='true'] { border-color: var(--flag); font-weight: 650; }
+
+#app { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.5rem; }
+/* The pitch must fit on screen together with its controls. */
+.stage { width: 100%; max-width: calc((100vh - 17rem) * 1.49); min-width: min(100%, 32rem); justify-self: center; }
+.score { display: flex; align-items: center; gap: .9rem; font-size: 2.1rem; font-weight: 700; margin-bottom: .5rem; }
+.score strong { font-size: 2.7rem; font-weight: 850; font-variant-numeric: tabular-nums; }
+.team { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.team i { width: .8em; height: .8em; border-radius: 50%; border: 2px solid; flex: none; }
+#clock { margin-left: auto; font-variant-numeric: tabular-nums; }
+#pitch { display: block; width: 100%; border-radius: 4px; cursor: pointer; touch-action: manipulation; }
+
+.ribbon { position: relative; margin-top: 1.7rem; height: 2.1rem; }
+#spells { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 3px; }
+#seek { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: none; cursor: pointer; }
+#seek::-webkit-slider-thumb { appearance: none; width: 5px; height: 2.9rem; background: var(--flag); border-radius: 3px; box-shadow: 0 0 0 2px var(--ink); }
+#seek::-moz-range-thumb { width: 5px; height: 2.9rem; background: var(--flag); border: 0; border-radius: 3px; box-shadow: 0 0 0 2px var(--ink); }
+#markers button { position: absolute; bottom: calc(100% + .3rem); transform: translateX(-50%); padding: 0 .35rem; background: none; border: 0; cursor: pointer; white-space: nowrap; font-weight: 650; font-size: .9rem; line-height: 1.2rem; }
+#markers button:hover { text-decoration: underline; }
+#markers button.goal { color: var(--flag); }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .9rem; }
+.controls button, .controls select { min-height: 2.6rem; padding: 0 .9rem; background: var(--turf-deep); border: 1px solid #5c8f6c; border-radius: 6px; cursor: pointer; }
+.controls .primary { background: var(--chalk); color: var(--ink); font-weight: 700; min-width: 6rem; border-color: var(--chalk); }
+.controls button[aria-pressed='true'] { background: var(--flag); color: var(--ink); border-color: var(--flag); }
+
+aside { background: var(--chalk); color: var(--ink); border-radius: 4px; display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 7rem); }
+#player { padding: 1rem; border-bottom: 2px solid #cfdccb; min-height: 9.2rem; }
+#player p { margin: .35rem 0 0; color: var(--muted); }
+#player dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: .7rem 0 0; }
+#player dt { font-size: .85rem; color: var(--muted); }
+#player dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.happened { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.heading { display: flex; justify-content: space-between; align-items: center; padding: .9rem 1rem .5rem; }
+.heading label { font-size: .9rem; }
+#events { list-style: none; margin: 0; padding: 0 .5rem .5rem; overflow-y: auto; position: relative; }
+#events button { width: 100%; display: grid; grid-template-columns: .8rem 4.3rem 1fr; gap: 0 .5rem; text-align: left; background: none; border: 0; border-radius: 4px; padding: .4rem .6rem; margin-bottom: .2rem; cursor: pointer; line-height: 1.25; }
+#events i { width: .8rem; height: .8rem; margin-top: .25rem; border-radius: 50%; background: var(--side); border: 2px solid var(--side-ink); grid-row: span 2; }
+#events time { grid-row: span 2; font-variant-numeric: tabular-nums; color: var(--muted); }
+#events b { font-weight: 680; }
+#events button:hover { background: #e1ebdd; }
+#events [aria-current='true'] { background: var(--flag); }
+#events [aria-current='true'] time { color: var(--ink); }
+
+footer { margin-top: 1.5rem; font-size: .9rem; max-width: 75ch; }
+footer a { color: inherit; }
+#problem { background: var(--chalk); color: var(--ink); padding: 1rem; border-radius: 4px; }
+
+@media (max-width: 900px) {
+  body { padding: .75rem; }
+  header { flex-direction: column; align-items: stretch; gap: .5rem; }
+  #app { grid-template-columns: minmax(0, 1fr); }
+  .stage { max-width: none; }
+  aside { max-height: none; }
+  #events { max-height: 24rem; }
+}
+@media (max-width: 640px) {
+  .score { font-size: 1.5rem; gap: .5rem; }
+  .score strong { font-size: 2rem; }
+}

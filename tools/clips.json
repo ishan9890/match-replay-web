@@ -1,0 +1,28 @@
+{
+  "first": "koeln-bayern-89",
+  "before": 40,
+  "after": 10,
+  "matches": {
+    "J03WMX": {
+      "slug": "koeln-bayern",
+      "teams": {
+        "home": { "short": "Köln", "colour": "#f6f6f2", "ink": "#c4122f" },
+        "away": { "short": "Bayern", "colour": "#b8102c", "ink": "#ffffff" }
+      }
+    },
+    "J03WN1": {
+      "slug": "bochum-leverkusen",
+      "teams": {
+        "home": { "short": "Bochum", "colour": "#0b4f9e", "ink": "#ffffff" },
+        "away": { "short": "Leverkusen", "colour": "#d81e1e", "ink": "#ffffff" }
+      }
+    },
+    "J03WQQ": {
+      "slug": "duesseldorf-stpauli",
+      "teams": {
+        "home": { "short": "Düsseldorf", "colour": "#d4121a", "ink": "#ffffff" },
+        "away": { "short": "St. Pauli", "colour": "#f4efe6", "ink": "#5a3422" }
+      }
+    }
+  }
+}
