@@ -14,7 +14,7 @@ import math
 import sys
 import xml.etree.ElementTree as ET
 from array import array
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import median
 
@@ -135,7 +135,7 @@ def read_frames(source, windows):
         elif node.tag == "Frame" and step == "end":
             stamp = node.get("T")
             for (half, start, end), store in zip(windows, kept):
-                # Same date and time zone throughout a file, so text order is time order.
+                # Both are written in UTC in the same way, so text order is time order.
                 if half == section and start <= stamp <= end:
                     key = "ball" if team.upper() == "BALL" else person
                     store.setdefault(key, {})[int(node.get("N"))] = dict(node.attrib)
@@ -261,7 +261,7 @@ def main(argv=None):
         with open_data(args.data, match_id, "events") as f:
             kickoffs, events = read_events(f, match["teams"])
         specs = find_goals(job, match["teams"], settings, kickoffs, events)
-        windows = [(s["half"], *(s[k].isoformat("T", "milliseconds") for k in ("start", "end"))) for s in specs]
+        windows = [(s["half"], *(s[k].astimezone(timezone.utc).isoformat("T", "milliseconds") for k in ("start", "end"))) for s in specs]
         with open_data(args.data, match_id, "positions") as f:
             found = read_frames(f, windows)
         for spec, frames in zip(specs, found):

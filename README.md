@@ -1,0 +1,84 @@
+# Match replay
+
+Watch goals from real football matches from above, in your browser. Every
+player, every pass, and the 40 seconds that led to each goal.
+
+![A goal replayed from above, with the event list and possession ribbon](docs/replay.png)
+
+## What you can do
+
+- Play, slow down or scrub through each goal.
+- Click a shot, foul or pass to jump to it.
+- Select a player to see their speed, top speed and distance.
+- See who had the ball, second by second, in the ribbon under the pitch.
+- Copy a link that opens at an exact moment.
+
+Keys: Space plays and pauses, Left and Right move five seconds. On a phone the
+pitch turns upright so the players stay readable.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```sh
+npm install
+npm run dev
+```
+
+Then open the address it prints. `npm run build` makes a plain static site in
+`dist/` that any web host can serve.
+
+## How it works
+
+The original match files are about 400 MB each, far too big for a web page.
+`tools/export_clips.py` streams through them and keeps only the seconds around
+each goal. Positions are stored as whole centimetres in two bytes each.
+
+The page is TypeScript and one HTML canvas, with no framework:
+
+| File | Job |
+| --- | --- |
+| `src/clip.ts` | The clip format, and positions at any moment |
+| `src/analysis.ts` | Speed, distance, possession and score |
+| `src/pitch.ts` | Drawing |
+| `src/main.ts` | Controls and lists |
+| `tools/export_clips.py` | Cutting clips from the original data |
+
+To make the clips again, download the
+[match files](https://huggingface.co/datasets/pysport/idsse-data) and run:
+
+```sh
+python tools/export_clips.py path/to/files public/clips
+```
+
+`tools/clips.json` chooses the matches, the team colours and how many seconds to
+keep around each goal.
+
+## How the numbers are measured
+
+- **Speed** is measured across 0.6 seconds, so small position errors cancel out.
+  Anything above 12 m/s is treated as a tracking error and left blank.
+- **Distance** is added up in steps of 0.2 seconds, and covers the clip only.
+- **Possession** comes from the data. Time when the ball is out of play is not
+  counted.
+- Team colours are chosen for readability and may not match the shirts worn.
+
+## Tests
+
+```sh
+npm test
+python -m unittest discover tests
+```
+
+## Credits
+
+- Match data: Bassek, M., Rein, R., Weber, H. and Memmert, D. *An integrated
+  dataset of spatiotemporal and event data in elite soccer.* Scientific Data 12,
+  195 (2025). [doi.org/10.1038/s41597-025-04505-y](https://doi.org/10.1038/s41597-025-04505-y).
+  Used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes:
+  cut into short clips, rounded to the nearest centimetre, and converted to JSON.
+- Builds on ideas from [pitch-replay](https://github.com/Sujar-Henry/pitch-replay)
+  by Sujar Henry, a desktop replay viewer, including how speed is measured. The
+  code here was written separately.
+- Typefaces: Sofia Sans and Sofia Sans Extra Condensed, under the SIL Open Font
+  License.

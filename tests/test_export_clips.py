@@ -38,9 +38,10 @@ EVENTS = "<PutDataRequest>" + "".join([
 ]) + "</PutDataRequest>"
 
 
+# The real files mix time zones: events are in German time, positions in UTC.
 def frameset(team, person, x, skip=(), extra=""):
     rows = "".join(
-        f'<Frame N="{10000 + n}" T="2023-01-01T15:30:{n // 25:02d}.{n % 25 * 40:03d}+01:00" X="{x + n / 100:.2f}" Y="-1.50" {extra}/>'
+        f'<Frame N="{10000 + n}" T="2023-01-01T14:30:{n // 25:02d}.{n % 25 * 40:03d}+00:00" X="{x + n / 100:.2f}" Y="-1.50" {extra}/>'
         for n in range(25 * 20) if n not in skip)
     return f'<FrameSet GameSection="firstHalf" TeamId="{team}" PersonId="{person}">{rows}</FrameSet>'
 
